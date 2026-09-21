@@ -42,6 +42,15 @@ def clean_code_text(text):
     return "\n".join(non_empty_lines)
 
 
+def shorten_path(file_path):
+    """Trims the absolute path to only show folders after 'GitHub/'."""
+    # Normalize slashes just in case it runs on Windows
+    normalized_path = file_path.replace('\\', '/')
+    if 'GitHub/' in normalized_path:
+        return normalized_path.split('GitHub/')[-1]
+    return normalized_path
+
+
 def create_word_doc(files, output_file):
     if not DOCX_AVAILABLE:
         print("Error: python-docx is not installed. Please run 'pip install python-docx'")
@@ -59,8 +68,10 @@ def create_word_doc(files, output_file):
         section.right_margin = Inches(3.35)
 
     for file_path in files:
-        # File header
-        h = doc.add_heading(file_path, level=1)
+        # File header with shortened path
+        display_name = shorten_path(file_path)
+        h = doc.add_heading(display_name, level=1)
+        
         # Remove spacing above and below headings
         h.paragraph_format.space_before = Pt(0)
         h.paragraph_format.space_after = Pt(0)
@@ -111,9 +122,10 @@ def create_pdf_doc(files, output_file):
     pdf.ln(2)
     
     for file_path in files:
-        # File header
+        # File header with shortened path
+        display_name = shorten_path(file_path)
         pdf.set_font("Arial", 'B', 7)
-        pdf.cell(0, 4, txt=file_path, ln=True)
+        pdf.cell(0, 4, txt=display_name, ln=True)
         
         # Code block (Font Size 5)
         pdf.set_font("Courier", size=5)
