@@ -24,22 +24,22 @@ def get_matched_files(folder_path, extensions, exclude_dirs=None):
         exclude_dirs = ['node_modules', '.git', '__pycache__', 'venv']
         
     matched_files = []
-    # Recursively traverse the directory
     for root, dirs, files in os.walk(folder_path):
-        # Sort directories in-place to ensure folder-wise alphanumeric traversal
         dirs.sort()
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        
-        # Sort files to ensure 01, 02, 03... ordering within the folder
         files.sort()
-        
         for file in files:
-            # Check if the file matches any of the configured extensions
             if any(file.endswith(ext) for ext in extensions):
                 matched_files.append(os.path.join(root, file))
                 
-    # Final sort on the full paths to guarantee complete alphanumeric order
     return sorted(matched_files)
+
+
+def clean_code_text(text):
+    """Strips all empty lines to maximize space saving on the page."""
+    lines = text.splitlines()
+    non_empty_lines = [line for line in lines if line.strip() != ""]
+    return "\n".join(non_empty_lines)
 
 
 def create_word_doc(files, output_file):
@@ -61,12 +61,20 @@ def create_word_doc(files, output_file):
     for file_path in files:
         # File header
         h = doc.add_heading(file_path, level=1)
+        # Remove spacing above and below headings
+        h.paragraph_format.space_before = Pt(0)
+        h.paragraph_format.space_after = Pt(0)
+        
         for run in h.runs:
-            run.font.size = Pt(8) # Reduced heading size to save space
+            run.font.size = Pt(7) # Slightly smaller header
             
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
-                content = f.read()
+                raw_content = f.read()
+                
+            # Clean up empty lines
+            content = clean_code_text(raw_content)
+            
             p = doc.add_paragraph(content)
             
             # Remove default paragraph spacing to compress code
@@ -98,28 +106,32 @@ def create_pdf_doc(files, output_file):
     pdf.add_page()
     
     # Title
-    pdf.set_font("Arial", 'B', 12)
-    pdf.cell(0, 10, txt="Source Code Extraction", ln=True, align='C')
-    pdf.ln(5)
+    pdf.set_font("Arial", 'B', 10)
+    pdf.cell(0, 5, txt="Source Code Extraction", ln=True, align='C')
+    pdf.ln(2)
     
     for file_path in files:
         # File header
-        pdf.set_font("Arial", 'B', 8)
-        pdf.cell(0, 6, txt=file_path, ln=True)
+        pdf.set_font("Arial", 'B', 7)
+        pdf.cell(0, 4, txt=file_path, ln=True)
         
         # Code block (Font Size 5)
         pdf.set_font("Courier", size=5)
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
-                content = f.read()
-            # FPDF standard fonts only support latin-1. Replace unsupported characters.
+                raw_content = f.read()
+                
+            # Clean up empty lines
+            content = clean_code_text(raw_content)
             content = content.encode('latin-1', 'replace').decode('latin-1')
             
-            # Multi_cell handles automatic text wrapping
-            pdf.multi_cell(0, 2.5, txt=content)
+            # Multi_cell handles automatic text wrapping, reduced line height
+            pdf.multi_cell(0, 2.2, txt=content)
         except Exception as e:
-            pdf.multi_cell(0, 2.5, txt=f"Error reading file: {e}")
-        pdf.ln(4)
+            pdf.multi_cell(0, 2.2, txt=f"Error reading file: {e}")
+            
+        # Minimal gap before next file
+        pdf.ln(1)
         
     pdf.output(output_file)
     print(f"Successfully saved PDF to {output_file}")
@@ -128,12 +140,11 @@ def create_pdf_doc(files, output_file):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Extract code files recursively into a Word Doc or PDF.")
     
-    # Configurations that can be overridden by command-line arguments
     parser.add_argument("--folder", type=str, default=".", help="Path to the directory containing code files.")
-    parser.add_argument("--ext", type=str, nargs="+", default=[".ts", ".go"], help="File extensions to include (e.g., .ts .go).")
+    parser.add_argument("--ext", type=str, nargs="+", default=[".ts", ".go"], help="File extensions to include.")
     parser.add_argument("--format", type=str, choices=["docx", "pdf"], default="pdf", help="Output format: 'docx' or 'pdf'.")
-    parser.add_argument("--output", type=str, default="extracted_code", help="Name of the output file (without extension).")
-    parser.add_argument("--exclude", type=str, nargs="+", default=['node_modules', '.git', '__pycache__', 'venv', '.next'], help="Folders to skip during extraction.")
+    parser.add_argument("--output", type=str, default="extracted_code", help="Name of the output file.")
+    parser.add_argument("--exclude", type=str, nargs="+", default=['node_modules', '.git', '__pycache__', 'venv', '.next'], help="Folders to skip.")
 
     args = parser.parse_args()
 
@@ -147,14 +158,12 @@ if __name__ == "__main__":
         print(f"Error: The directory '{target_folder}' does not exist.")
     else:
         print(f"Searching in '{target_folder}' for files ending with: {', '.join(extensions)}")
-        print(f"Skipping directories: {', '.join(exclude_dirs)}")
         files_to_extract = get_matched_files(target_folder, extensions, exclude_dirs)
         
         if not files_to_extract:
             print("No matching files found.")
         else:
             print(f"Found {len(files_to_extract)} matching files.")
-            
             if output_format == "docx":
                 create_word_doc(files_to_extract, output_filename)
             elif output_format == "pdf":
