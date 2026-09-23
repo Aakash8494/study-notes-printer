@@ -36,10 +36,8 @@ def get_matched_files(folder_path, extensions, exclude_dirs=None):
 
 
 def clean_code_text(text):
-    """Strips all empty lines to maximize space saving on the page."""
-    lines = text.splitlines()
-    non_empty_lines = [line for line in lines if line.strip() != ""]
-    return "\n".join(non_empty_lines)
+    """Strips empty lines only at the beginning and end of the file, preserving internal spacing."""
+    return text.strip()
 
 
 def shorten_path(file_path):
@@ -83,7 +81,7 @@ def create_word_doc(files, output_file):
             with open(file_path, 'r', encoding='utf-8') as f:
                 raw_content = f.read()
                 
-            # Clean up empty lines
+            # Clean up leading/trailing empty lines
             content = clean_code_text(raw_content)
             
             p = doc.add_paragraph(content)
@@ -133,7 +131,7 @@ def create_pdf_doc(files, output_file):
             with open(file_path, 'r', encoding='utf-8') as f:
                 raw_content = f.read()
                 
-            # Clean up empty lines
+            # Clean up leading/trailing empty lines
             content = clean_code_text(raw_content)
             content = content.encode('latin-1', 'replace').decode('latin-1')
             
@@ -182,11 +180,35 @@ if __name__ == "__main__":
                 create_pdf_doc(files_to_extract, output_filename)
 
 
-# eg
-# python3 extract_code.py --folder ./src --ext .js .jsx .css --format pdf --output frontend_code
+# ==============================================================================
+# EXAMPLE USAGE COMMANDS (Easy Copy & Paste)
+# ==============================================================================
 
-# typescript
-# python3 extract_code.py --folder /Users/aakashjadhav/Documents/GitHub/Node JS Full Course 2026 Sangam Mukherjee/2_node_http --ext .ts .tsx --format pdf --output frontend_code
+# --- Your Specific Projects ---
+# Node JS Full Course
+# python3 extract_code.py --folder "/Users/aakashjadhav/Documents/GitHub/Node JS Full Course 2026 Sangam Mukherjee/2_node_http" --ext .ts .tsx --format pdf --output frontend_code
+#
+# Postgres SQL
+# python3 extract_code.py --folder "/Users/aakashjadhav/Documents/GitHub/postgres_full_course_2026" --ext .sql --format docx --output code_sql
 
-# sql
-#python3 extract_code.py --folder '/Users/aakashjadhav/Documents/GitHub/postgres_full_course_2026' --ext .sql --format docx --output code_sql
+# --- General Frameworks & Languages ---
+# JavaScript / React / Frontend
+# python3 extract_code.py --folder ./src --ext .js .jsx .css --format pdf --output react_frontend
+#
+# TypeScript / Next.js
+# python3 extract_code.py --folder ./src --ext .ts .tsx .css --format pdf --output nextjs_code
+#
+# Python / Django / Flask / Data Science
+# python3 extract_code.py --folder ./ --ext .py --format pdf --output python_backend
+#
+# Go / Golang
+# python3 extract_code.py --folder ./ --ext .go --format pdf --output golang_backend
+#
+# Java / Spring Boot
+# python3 extract_code.py --folder ./src/main/java --ext .java --format docx --output java_code
+#
+# C / C++
+# python3 extract_code.py --folder ./src --ext .c .cpp .h .hpp --format docx --output cpp_code
+#
+# Rust
+# python3 extract_code.py --folder ./src --ext .rs --format pdf --output rust_code
