@@ -42,7 +42,6 @@ def clean_code_text(text):
 
 def shorten_path(file_path):
     """Trims the absolute path to only show folders after 'GitHub/'."""
-    # Normalize slashes just in case it runs on Windows
     normalized_path = file_path.replace('\\', '/')
     if 'GitHub/' in normalized_path:
         return normalized_path.split('GitHub/')[-1]
@@ -54,43 +53,67 @@ def create_word_doc(files, output_file):
         print("Error: python-docx is not installed. Please run 'pip install python-docx'")
         return
 
+    # Import specific XML elements needed for Word page numbers
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+    def insert_page_number(run):
+        """Helper to insert dynamic page number XML into a Word run."""
+        fldChar1 = OxmlElement('w:fldChar')
+        fldChar1.set(qn('w:fldCharType'), 'begin')
+        instrText = OxmlElement('w:instrText')
+        instrText.set(qn('xml:space'), 'preserve')
+        instrText.text = "PAGE"
+        fldChar2 = OxmlElement('w:fldChar')
+        fldChar2.set(qn('w:fldCharType'), 'separate')
+        fldChar3 = OxmlElement('w:fldChar')
+        fldChar3.set(qn('w:fldCharType'), 'end')
+        
+        run._r.append(fldChar1)
+        run._r.append(instrText)
+        run._r.append(fldChar2)
+        run._r.append(fldChar3)
+
     print("Generating Word Document...")
     doc = Document()
 
-    # Apply Narrow Margins (0.5 inch) and Right Margin (3.35 inch) for notes
+    # Apply Margins and set up the Footer for page numbers
     sections = doc.sections
     for section in sections:
         section.top_margin = Inches(0.5)
         section.bottom_margin = Inches(0.5)
         section.left_margin = Inches(0.5)
         section.right_margin = Inches(3.35)
+        
+        # Add Page Numbers to Footer
+        footer = section.footer
+        footer_para = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
+        footer_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = footer_para.add_run("Page ")
+        run.font.size = Pt(8)
+        insert_page_number(run)
 
     for file_path in files:
-        # File header with shortened path
         display_name = shorten_path(file_path)
         h = doc.add_heading(display_name, level=1)
         
-        # Remove spacing above and below headings
         h.paragraph_format.space_before = Pt(0)
         h.paragraph_format.space_after = Pt(0)
         
         for run in h.runs:
-            run.font.size = Pt(7) # Slightly smaller header
+            run.font.size = Pt(7) 
             
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
                 raw_content = f.read()
                 
-            # Clean up leading/trailing empty lines
             content = clean_code_text(raw_content)
-            
             p = doc.add_paragraph(content)
             
-            # Remove default paragraph spacing to compress code
             p.paragraph_format.space_after = Pt(0)
             p.paragraph_format.space_before = Pt(0)
             
-            # Apply monospace font and Font Size 5 for code blocks
             for run in p.runs:
                 run.font.name = 'Courier New'
                 run.font.size = Pt(5)
@@ -107,40 +130,40 @@ def create_pdf_doc(files, output_file):
         return
         
     print("Generating PDF Document...")
-    pdf = FPDF()
+    
+    # Custom class to override the footer method for page numbers
+    class PDFWithPageNums(FPDF):
+        def footer(self):
+            # Position at 12.7 mm from bottom
+            self.set_y(-12.7)
+            self.set_font('Arial', 'I', 7)
+            # Center aligned page number
+            self.cell(0, 10, f'Page {self.page_no()}', align='C')
+
+    pdf = PDFWithPageNums()
     
     # 12.7mm is ~0.5 inch (Narrow Margin), 85mm is ~3.35 inches (Right Margin for notes)
     pdf.set_margins(left=12.7, top=12.7, right=85)
     pdf.set_auto_page_break(auto=True, margin=12.7)
     pdf.add_page()
     
-    # Title
-    pdf.set_font("Arial", 'B', 10)
-    pdf.cell(0, 5, txt="Source Code Extraction", ln=True, align='C')
-    pdf.ln(2)
-    
     for file_path in files:
-        # File header with shortened path
         display_name = shorten_path(file_path)
         pdf.set_font("Arial", 'B', 7)
         pdf.cell(0, 4, txt=display_name, ln=True)
         
-        # Code block (Font Size 5)
         pdf.set_font("Courier", size=5)
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
                 raw_content = f.read()
                 
-            # Clean up leading/trailing empty lines
             content = clean_code_text(raw_content)
             content = content.encode('latin-1', 'replace').decode('latin-1')
             
-            # Multi_cell handles automatic text wrapping, reduced line height
             pdf.multi_cell(0, 2.2, txt=content)
         except Exception as e:
             pdf.multi_cell(0, 2.2, txt=f"Error reading file: {e}")
             
-        # Minimal gap before next file
         pdf.ln(1)
         
     pdf.output(output_file)
