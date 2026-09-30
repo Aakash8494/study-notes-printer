@@ -56,7 +56,7 @@ def create_word_doc(files, output_file):
     # Import specific XML elements needed for Word page numbers
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 
     def insert_page_number(run):
         """Helper to insert dynamic page number XML into a Word run."""
@@ -77,22 +77,44 @@ def create_word_doc(files, output_file):
 
     print("Generating Word Document...")
     doc = Document()
+    
+    # Enable Mirror Margins so Outside/Inside margins alternate (Even pages code on right)
+    doc.settings.element.append(OxmlElement('w:mirrorMargins'))
 
-    # Apply Margins and set up the Footer for page numbers
     sections = doc.sections
     for section in sections:
         section.top_margin = Inches(0.5)
         section.bottom_margin = Inches(0.5)
-        section.left_margin = Inches(0.5)
-        section.right_margin = Inches(3.35)
+        section.left_margin = Inches(0.5)     # Inside margin
+        section.right_margin = Inches(3.35)   # Outside margin (Left side on Even pages, Right side on Odd pages)
         
+        def add_corners(para):
+            para.paragraph_format.tab_stops.add_tab_stop(Inches(3.75), WD_TAB_ALIGNMENT.CENTER)
+            para.paragraph_format.tab_stops.add_tab_stop(Inches(7.5), WD_TAB_ALIGNMENT.RIGHT)
+            
+            run1 = para.add_run("pg ")
+            run1.font.size = Pt(8)
+            insert_page_number(run1)
+            para.add_run("\t")
+            
+            run2 = para.add_run("pg ")
+            run2.font.size = Pt(8)
+            insert_page_number(run2)
+            para.add_run("\t")
+            
+            run3 = para.add_run("pg ")
+            run3.font.size = Pt(8)
+            insert_page_number(run3)
+
+        # Add Page Numbers to Header
+        header = section.header
+        header_para = header.paragraphs[0] if header.paragraphs else header.add_paragraph()
+        add_corners(header_para)
+
         # Add Page Numbers to Footer
         footer = section.footer
         footer_para = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
-        footer_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run = footer_para.add_run("Page ")
-        run.font.size = Pt(8)
-        insert_page_number(run)
+        add_corners(footer_para)
 
     for file_path in files:
         display_name = shorten_path(file_path)
@@ -131,19 +153,57 @@ def create_pdf_doc(files, output_file):
         
     print("Generating PDF Document...")
     
-    # Custom class to override the footer method for page numbers
     class PDFWithPageNums(FPDF):
+        def header(self):
+            # Header page numbers (Top-Left, Top-Center, Top-Right)
+            self.set_y(12.7)
+            self.set_font('Arial', 'I', 7)
+            pg_text = f'pg {self.page_no()}'
+            
+            # Temporarily reset margins to print full width
+            self.set_left_margin(12.7)
+            self.set_right_margin(12.7)
+            
+            self.set_x(12.7)
+            self.cell(0, 4, pg_text, align='L')
+            self.set_x(12.7)
+            self.cell(0, 4, pg_text, align='C')
+            self.set_x(12.7)
+            self.cell(0, 4, pg_text, align='R')
+            self.ln(6)
+            
+            # Alternate margins: Even pages code on right (large left margin), Odd pages code on left (large right margin)
+            if self.page_no() % 2 == 0:
+                self.set_left_margin(85)
+                self.set_right_margin(12.7)
+            else:
+                self.set_left_margin(12.7)
+                self.set_right_margin(85)
+
         def footer(self):
-            # Position at 12.7 mm from bottom
+            # Footer page numbers (Bottom-Left, Bottom-Center, Bottom-Right)
             self.set_y(-12.7)
             self.set_font('Arial', 'I', 7)
-            # Center aligned page number
-            self.cell(0, 10, f'Page {self.page_no()}', align='C')
+            pg_text = f'pg {self.page_no()}'
+            
+            # Temporarily reset margins to print full width
+            orig_l = self.l_margin
+            orig_r = self.r_margin
+            self.set_left_margin(12.7)
+            self.set_right_margin(12.7)
+            
+            self.set_x(12.7)
+            self.cell(0, 10, pg_text, align='L')
+            self.set_x(12.7)
+            self.cell(0, 10, pg_text, align='C')
+            self.set_x(12.7)
+            self.cell(0, 10, pg_text, align='R')
+            
+            self.set_left_margin(orig_l)
+            self.set_right_margin(orig_r)
 
     pdf = PDFWithPageNums()
     
-    # 12.7mm is ~0.5 inch (Narrow Margin), 85mm is ~3.35 inches (Right Margin for notes)
-    pdf.set_margins(left=12.7, top=12.7, right=85)
     pdf.set_auto_page_break(auto=True, margin=12.7)
     pdf.add_page()
     
