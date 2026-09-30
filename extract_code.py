@@ -155,52 +155,51 @@ def create_pdf_doc(files, output_file):
     
     class PDFWithPageNums(FPDF):
         def header(self):
-            # Header page numbers (Top-Left, Top-Center, Top-Right)
-            self.set_y(12.7)
+            # Save current font state before header modification
+            font_family = self.font_family
+            font_style = self.font_style
+            font_size = self.font_size_pt
+            
             self.set_font('Arial', 'I', 7)
             pg_text = f'pg {self.page_no()}'
             
-            # Temporarily reset margins to print full width
-            self.set_left_margin(12.7)
-            self.set_right_margin(12.7)
+            # Use absolute text positioning to avoid interfering with body cursor/margins
+            y_pos = 12.7
+            self.text(12.7, y_pos, pg_text)                                            # Top Left
+            self.text(105 - (self.get_string_width(pg_text) / 2), y_pos, pg_text)      # Top Center
+            self.text(210 - 12.7 - self.get_string_width(pg_text), y_pos, pg_text)     # Top Right
             
-            self.set_x(12.7)
-            self.cell(0, 4, pg_text, align='L')
-            self.set_x(12.7)
-            self.cell(0, 4, pg_text, align='C')
-            self.set_x(12.7)
-            self.cell(0, 4, pg_text, align='R')
-            self.ln(6)
-            
-            # Alternate margins: Even pages code on right (large left margin), Odd pages code on left (large right margin)
+            # Alternate margins: Even pages code on right, Odd pages code on left
             if self.page_no() % 2 == 0:
                 self.set_left_margin(85)
                 self.set_right_margin(12.7)
             else:
                 self.set_left_margin(12.7)
                 self.set_right_margin(85)
+                
+            self.set_y(18) # Shift Y explicitly down below the header line
+            
+            # Restore previous font state
+            self.set_font(font_family, font_style, font_size)
 
         def footer(self):
-            # Footer page numbers (Bottom-Left, Bottom-Center, Bottom-Right)
-            self.set_y(-12.7)
+            # Save current font state before footer modification
+            font_family = self.font_family
+            font_style = self.font_style
+            font_size = self.font_size_pt
+            
             self.set_font('Arial', 'I', 7)
             pg_text = f'pg {self.page_no()}'
             
-            # Temporarily reset margins to print full width
-            orig_l = self.l_margin
-            orig_r = self.r_margin
-            self.set_left_margin(12.7)
-            self.set_right_margin(12.7)
+            # Use absolute text positioning
+            y_pos = 297 - 12.7 
+            self.text(12.7, y_pos, pg_text)                                            # Bottom Left
+            self.text(105 - (self.get_string_width(pg_text) / 2), y_pos, pg_text)      # Bottom Center
+            self.text(210 - 12.7 - self.get_string_width(pg_text), y_pos, pg_text)     # Bottom Right
             
-            self.set_x(12.7)
-            self.cell(0, 10, pg_text, align='L')
-            self.set_x(12.7)
-            self.cell(0, 10, pg_text, align='C')
-            self.set_x(12.7)
-            self.cell(0, 10, pg_text, align='R')
-            
-            self.set_left_margin(orig_l)
-            self.set_right_margin(orig_r)
+            # Restore previous font state
+            self.set_font(font_family, font_style, font_size)
+
 
     pdf = PDFWithPageNums()
     
@@ -220,7 +219,13 @@ def create_pdf_doc(files, output_file):
             content = clean_code_text(raw_content)
             content = content.encode('latin-1', 'replace').decode('latin-1')
             
-            pdf.multi_cell(0, 2.2, txt=content)
+            # Process line-by-line so FPDF naturally picks up the new margin layout if a page breaks mid-file
+            for line in content.split('\n'):
+                if line == '':
+                    pdf.ln(2.2)
+                else:
+                    pdf.multi_cell(0, 2.2, txt=line)
+                    
         except Exception as e:
             pdf.multi_cell(0, 2.2, txt=f"Error reading file: {e}")
             
