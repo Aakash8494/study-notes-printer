@@ -274,7 +274,7 @@ if __name__ == "__main__":
 
 # --- Your Specific Projects ---
 # Node JS Full Course
-# python3 extract_code.py --folder "/Users/aakashjadhav/Documents/GitHub/Node JS Full Course 2026 Sangam Mukherjee/2_node_http" --ext .ts .tsx --format pdf --output frontend_code
+# python3 extract_code.py --folder "/Users/aakashjadhav/Documents/GitHub/nodejs-core-2026" --ext .ts .tsx --format pdf --output frontend_code
 #
 # Postgres SQL
 # python3 extract_code.py --folder "/Users/aakashjadhav/Documents/GitHub/postgres_full_course_2026" --ext .sql --format docx --output code_sql
@@ -300,3 +300,6 @@ if __name__ == "__main__":
 #
 # Rust
 # python3 extract_code.py --folder ./src --ext .rs --format pdf --output rust_code
+
+
+# python3 extract_code.py --folder "/Users/aakashjadhav/Documents/GitHub/nodejs-core-2026" --ext .js .tsx --format pdf --output frontend_code
