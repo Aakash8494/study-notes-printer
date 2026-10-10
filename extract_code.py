@@ -267,39 +267,4 @@ if __name__ == "__main__":
             elif output_format == "pdf":
                 create_pdf_doc(files_to_extract, output_filename)
 
-
-# ==============================================================================
-# EXAMPLE USAGE COMMANDS (Easy Copy & Paste)
-# ==============================================================================
-
-# --- Your Specific Projects ---
-# Node JS Full Course
-# python3 extract_code.py --folder "/Users/aakashjadhav/Documents/GitHub/nodejs-core-2026" --ext .ts .tsx --format pdf --output frontend_code
-#
-# Postgres SQL
-# python3 extract_code.py --folder "/Users/aakashjadhav/Documents/GitHub/postgres_full_course_2026" --ext .sql --format docx --output code_sql
-
-# --- General Frameworks & Languages ---
-# JavaScript / React / Frontend
-# python3 extract_code.py --folder ./src --ext .js .jsx .css --format pdf --output react_frontend
-#
-# TypeScript / Next.js
-# python3 extract_code.py --folder ./src --ext .ts .tsx .css --format pdf --output nextjs_code
-#
-# Python / Django / Flask / Data Science
-# python3 extract_code.py --folder ./ --ext .py --format pdf --output python_backend
-#
-# Go / Golang
-# python3 extract_code.py --folder ./ --ext .go --format pdf --output golang_backend
-#
-# Java / Spring Boot
-# python3 extract_code.py --folder ./src/main/java --ext .java --format docx --output java_code
-#
-# C / C++
-# python3 extract_code.py --folder ./src --ext .c .cpp .h .hpp --format docx --output cpp_code
-#
-# Rust
-# python3 extract_code.py --folder ./src --ext .rs --format pdf --output rust_code
-
-
 # python3 extract_code.py --folder "/Users/aakashjadhav/Documents/GitHub/nodejs-core-2026" --ext .js .tsx --format pdf --output frontend_code
