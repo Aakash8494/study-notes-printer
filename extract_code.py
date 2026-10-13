@@ -16,9 +16,8 @@ def get_matched_files(folder_path, include_exts=None, exclude_dirs=None, exclude
         exclude_dirs = ['node_modules', '.git', '__pycache__', 'venv', '.next', 'dist', 'build']
         
     if exclude_exts is None:
-        # Removed .md from exclusions
         exclude_exts = [
-            '.json', '.yaml', '.txt', '.lock', '.log', 
+            '.yaml', '.txt', '.lock', '.log', 
             '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico', 
             '.pdf', '.zip', '.tar', '.gz', '.env'
         ]
@@ -26,20 +25,16 @@ def get_matched_files(folder_path, include_exts=None, exclude_dirs=None, exclude
     matched_files = []
     for root, dirs, files in os.walk(folder_path):
         dirs.sort()
-        # Modify dirs in-place to skip excluded directories
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
         files.sort()
         
         for file in files:
-            # Explicitly skip DS_Store regardless of extension rules
-            if file == '.DS_Store':
+            if file == '.DS_Store' or file == 'package-lock.json':
                 continue
                 
-            # If user explicitly provided extensions, ONLY include those
             if include_exts:
                 if any(file.endswith(ext) for ext in include_exts):
                     matched_files.append(os.path.join(root, file))
-            # Otherwise, include everything EXCEPT the skipped extensions
             else:
                 if not any(file.lower().endswith(ext) for ext in exclude_exts):
                     matched_files.append(os.path.join(root, file))
@@ -48,12 +43,10 @@ def get_matched_files(folder_path, include_exts=None, exclude_dirs=None, exclude
 
 
 def clean_code_text(text):
-    """Strips empty lines only at the beginning and end of the file."""
     return text.strip()
 
 
 def shorten_path(file_path):
-    """Trims the absolute path to only show folders after 'GitHub/'."""
     normalized_path = file_path.replace('\\', '/')
     if 'GitHub/' in normalized_path:
         return normalized_path.split('GitHub/')[-1]
@@ -68,62 +61,76 @@ def create_pdf_doc(files, output_file):
     print(f"Generating PDF Document... (This might take a moment)")
     
     class PDFWithPageNums(FPDF):
-        def header(self):
-            font_family = self.font_family
-            font_style = self.font_style
-            font_size = self.font_size_pt
-            
-            self.set_font('Arial', 'I', 7)
-            pg_text = f'pg {self.page_no()}'
-            
-            y_pos = 12.7
-            self.text(12.7, y_pos, pg_text)                                            
-            self.text(105 - (self.get_string_width(pg_text) / 2), y_pos, pg_text)      
-            self.text(210 - 12.7 - self.get_string_width(pg_text), y_pos, pg_text)     
-            
-            if self.page_no() % 2 == 0:
-                self.set_left_margin(85)
-                self.set_right_margin(12.7)
-            else:
-                self.set_left_margin(12.7)
-                self.set_right_margin(85)
-                
-            self.set_y(18) 
-            self.set_font(font_family, font_style, font_size)
-
         def footer(self):
-            font_family = self.font_family
-            font_style = self.font_style
-            font_size = self.font_size_pt
-            
+            self.set_y(-12.7)
             self.set_font('Arial', 'I', 7)
             pg_text = f'pg {self.page_no()}'
-            
-            y_pos = 297 - 12.7 
-            self.text(12.7, y_pos, pg_text)                                            
-            self.text(105 - (self.get_string_width(pg_text) / 2), y_pos, pg_text)      
-            self.text(210 - 12.7 - self.get_string_width(pg_text), y_pos, pg_text)     
-            
-            self.set_font(font_family, font_style, font_size)
+            self.cell(0, 10, pg_text, 0, 0, 'C')
 
     pdf = PDFWithPageNums()
-    pdf.set_auto_page_break(auto=True, margin=12.7)
-    pdf.add_page()
+    pdf.set_auto_page_break(auto=False) 
     
-    # Calculate the Y coordinate where a page break should trigger manually
-    page_height = 297
-    bottom_margin = 12.7
-    trigger_y = page_height - bottom_margin
+    # Layout constants
+    margin = 12.7
+    col_width = (210 - 2 * margin) / 2
+    max_y = 297 - margin
+    
+    # State tracking
+    global current_col
+    current_col = 0
+    
+    def set_col(c_idx):
+        global current_col
+        current_col = c_idx
+        left_m = margin + current_col * col_width
+        pdf.set_left_margin(left_m)
+        pdf.set_right_margin(210 - left_m - col_width)
+        pdf.set_y(margin)
+        pdf.set_x(left_m)
+
+    def add_notes_page():
+        """Generates the alternate page with 2 empty bordered columns"""
+        pdf.add_page()
+        pdf.set_left_margin(margin)
+        pdf.set_right_margin(margin)
+        
+        # Draw 2 columns of empty Excel-like cells
+        for c in range(2):
+            y = margin
+            x = margin + c * col_width
+            while y + 5 <= max_y:
+                pdf.set_xy(x, y)
+                pdf.cell(col_width, 5, border=1)
+                y += 5
+
+    def check_y(needed_height):
+        """Checks if there's enough space in the column; advances col/page if not."""
+        global current_col
+        if pdf.get_y() + needed_height > max_y:
+            if current_col == 0:
+                # Move to Right Column
+                set_col(1)
+            else:
+                # Column 1 is full. Add a Notes page, then new Code page
+                add_notes_page()
+                pdf.add_page() 
+                set_col(0)
+    
+    # Start immediately with Code on Page 1
+    pdf.add_page()
+    set_col(0)
+    
+    # Set VERY light grey color for all borders (RGB: 235, 235, 235)
+    pdf.set_draw_color(235, 235, 235)
     
     for file_path in files:
         display_name = shorten_path(file_path)
         
-        # Check if title needs a new page before writing
-        if pdf.get_y() + 4 > trigger_y:
-            pdf.add_page()
-            
+        check_y(8) 
         pdf.set_font("Arial", 'B', 7)
-        pdf.cell(0, 4, txt=display_name, ln=True)
+        # Very light grey fill for the file headers to match the soft borders
+        pdf.set_fill_color(248, 248, 248) 
+        pdf.multi_cell(col_width, 5, txt=f"FILE: {display_name}", border=1, fill=True)
         
         pdf.set_font("Courier", size=5)
         try:
@@ -132,23 +139,20 @@ def create_pdf_doc(files, output_file):
                 
             content = clean_code_text(raw_content)
             content = content.encode('latin-1', 'replace').decode('latin-1')
+            lines = content.split('\n')
             
-            for line in content.split('\n'):
-                # Manual page break check to prevent margin bleed on auto-breaks
-                if pdf.get_y() + 2.2 > trigger_y:
-                    pdf.add_page()
+            for line in lines:
+                line = line.replace('\t', '    ') 
+                check_y(5) 
                 
-                if line == '':
-                    pdf.ln(2.2)
-                else:
-                    pdf.multi_cell(0, 2.2, txt=line)
+                pdf.multi_cell(col_width, 2.5, txt=line if line else " ", border=1)
                     
         except Exception as e:
-            if pdf.get_y() + 2.2 > trigger_y:
-                pdf.add_page()
-            pdf.multi_cell(0, 2.2, txt=f"Error reading file: {e}")
+            check_y(5)
+            pdf.multi_cell(col_width, 2.5, txt=f"Error reading file: {e}", border=1)
             
-        pdf.ln(1)
+    # Always end on a completed note page to keep the pairing perfect
+    add_notes_page()
         
     pdf.output(output_file)
     print(f"Successfully saved PDF to: {output_file}")
@@ -158,23 +162,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Extract code files recursively into a PDF.")
     
     parser.add_argument("--folder", type=str, default=None, help="Path to the directory containing code files (optional).")
-    parser.add_argument("--ext", type=str, nargs="+", default=None, help="Specific file extensions to include (optional, overrides default exclusions).")
+    parser.add_argument("--ext", type=str, nargs="+", default=None, help="Specific file extensions to include.")
     parser.add_argument("--output", type=str, default="extracted_code", help="Name of the output file (without extension).")
     parser.add_argument("--exclude", type=str, nargs="+", default=['node_modules', '.git', '__pycache__', 'venv', '.next', 'dist', 'build'], help="Folders to skip.")
 
     args = parser.parse_args()
 
-    # 1. Interactively ask for the folder if not provided via arguments
     target_folder = args.folder
     if not target_folder:
         target_folder = input("Enter the folder path of the code: ").strip()
-        # Remove surrounding quotes if the user dragged and dropped the folder into the terminal
         target_folder = target_folder.strip('"').strip("'")
 
     extensions = args.ext
     exclude_dirs = args.exclude
     
-    # 2. Set the output path to be INSIDE the target folder
     output_filename = args.output if args.output.endswith('.pdf') else f"{args.output}.pdf"
     output_filepath = os.path.join(target_folder, output_filename)
 
@@ -184,7 +185,7 @@ if __name__ == "__main__":
         if extensions:
             print(f"Searching in '{target_folder}' for files ending with: {', '.join(extensions)}")
         else:
-            print(f"Searching in '{target_folder}' for all code files (skipping common non-code files like .json, .yml)...")
+            print(f"Searching in '{target_folder}' for all code files...")
             
         files_to_extract = get_matched_files(target_folder, include_exts=extensions, exclude_dirs=exclude_dirs)
         
