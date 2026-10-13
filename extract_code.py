@@ -16,10 +16,11 @@ def get_matched_files(folder_path, include_exts=None, exclude_dirs=None, exclude
         exclude_dirs = ['node_modules', '.git', '__pycache__', 'venv', '.next', 'dist', 'build']
         
     if exclude_exts is None:
+        # Removed .md from exclusions
         exclude_exts = [
-            '.json', '.yml', '.yaml', '.md', '.txt', '.lock', '.log', 
+            '.json', '.yaml', '.txt', '.lock', '.log', 
             '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico', 
-            '.pdf', '.zip', '.tar', '.gz', '.env', '.DS_Store'
+            '.pdf', '.zip', '.tar', '.gz', '.env'
         ]
         
     matched_files = []
@@ -30,6 +31,10 @@ def get_matched_files(folder_path, include_exts=None, exclude_dirs=None, exclude
         files.sort()
         
         for file in files:
+            # Explicitly skip DS_Store regardless of extension rules
+            if file == '.DS_Store':
+                continue
+                
             # If user explicitly provided extensions, ONLY include those
             if include_exts:
                 if any(file.endswith(ext) for ext in include_exts):
@@ -105,8 +110,18 @@ def create_pdf_doc(files, output_file):
     pdf.set_auto_page_break(auto=True, margin=12.7)
     pdf.add_page()
     
+    # Calculate the Y coordinate where a page break should trigger manually
+    page_height = 297
+    bottom_margin = 12.7
+    trigger_y = page_height - bottom_margin
+    
     for file_path in files:
         display_name = shorten_path(file_path)
+        
+        # Check if title needs a new page before writing
+        if pdf.get_y() + 4 > trigger_y:
+            pdf.add_page()
+            
         pdf.set_font("Arial", 'B', 7)
         pdf.cell(0, 4, txt=display_name, ln=True)
         
@@ -119,12 +134,18 @@ def create_pdf_doc(files, output_file):
             content = content.encode('latin-1', 'replace').decode('latin-1')
             
             for line in content.split('\n'):
+                # Manual page break check to prevent margin bleed on auto-breaks
+                if pdf.get_y() + 2.2 > trigger_y:
+                    pdf.add_page()
+                
                 if line == '':
                     pdf.ln(2.2)
                 else:
                     pdf.multi_cell(0, 2.2, txt=line)
                     
         except Exception as e:
+            if pdf.get_y() + 2.2 > trigger_y:
+                pdf.add_page()
             pdf.multi_cell(0, 2.2, txt=f"Error reading file: {e}")
             
         pdf.ln(1)
