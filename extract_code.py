@@ -88,21 +88,6 @@ def create_pdf_doc(files, output_file):
         pdf.set_y(margin)
         pdf.set_x(left_m)
 
-    def add_notes_page():
-        """Generates the alternate page with 2 empty bordered columns"""
-        pdf.add_page()
-        pdf.set_left_margin(margin)
-        pdf.set_right_margin(margin)
-        
-        # Draw 2 columns of empty Excel-like cells
-        for c in range(2):
-            y = margin
-            x = margin + c * col_width
-            while y + 5 <= max_y:
-                pdf.set_xy(x, y)
-                pdf.cell(col_width, 5, border=1)
-                y += 5
-
     def check_y(needed_height):
         """Checks if there's enough space in the column; advances col/page if not."""
         global current_col
@@ -111,8 +96,7 @@ def create_pdf_doc(files, output_file):
                 # Move to Right Column
                 set_col(1)
             else:
-                # Column 1 is full. Add a Notes page, then new Code page
-                add_notes_page()
+                # Column 1 is full. Add new Code page
                 pdf.add_page() 
                 set_col(0)
     
@@ -132,7 +116,8 @@ def create_pdf_doc(files, output_file):
         pdf.set_fill_color(248, 248, 248) 
         pdf.multi_cell(col_width, 5, txt=f"FILE: {display_name}", border=1, fill=True)
         
-        pdf.set_font("Courier", size=5)
+        # Decreased font size from 5 to 4.5
+        pdf.set_font("Courier", size=4.5)
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
                 raw_content = f.read()
@@ -151,9 +136,6 @@ def create_pdf_doc(files, output_file):
             check_y(5)
             pdf.multi_cell(col_width, 2.5, txt=f"Error reading file: {e}", border=1)
             
-    # Always end on a completed note page to keep the pairing perfect
-    add_notes_page()
-        
     pdf.output(output_file)
     print(f"Successfully saved PDF to: {output_file}")
 
