@@ -23,8 +23,8 @@ def confirm_with_user(matched_files, found_extensions):
     print("SCAN SUMMARY")
     print("="*40)
     
-    # Show all file extensions found in the folders
-    print(f"All file extensions found in these folders:\n{', '.join(found_extensions)}\n")
+    # Updated text to clarify these are the FILTERED extensions
+    print(f"File extensions that passed the filter and will be included:\n{', '.join(found_extensions)}\n")
     
     # Show how many files actually matched our filter
     print(f"Total matching code files to be added to PDF: {len(matched_files)}")
