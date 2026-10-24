@@ -1,5 +1,6 @@
 import os
 import argparse
+import textwrap
 from dotenv import load_dotenv
 
 # Try importing external libraries, warn if missing
@@ -80,14 +81,15 @@ def generate_pdf(files, output_file):
     pdf.set_draw_color(235, 235, 235)
 
     for path in files:
-        # Simplify path for header (remove everything before 'GitHub/')
+        # Simplify path for header
         short_path = path.split('GitHub/')[-1] if 'GitHub/' in path.replace('\\', '/') else path
         
-        # Draw header
+        # Draw header (Using cell instead of multi_cell for speed)
         check_space(8)
         pdf.set_font("Arial", 'B', 7)
         pdf.set_fill_color(248, 248, 248)
-        pdf.multi_cell(col_width, 5, txt=f"FILE: {short_path}", border=1, fill=True)
+        # ln=2 drops the cursor directly below this cell when done
+        pdf.cell(col_width, 5, txt=f"FILE: {short_path}", border=1, fill=True, ln=2)
         
         # Draw code contents
         pdf.set_font("Courier", size=4.5)
@@ -96,18 +98,34 @@ def generate_pdf(files, output_file):
                 lines = f.read().strip().encode('latin-1', 'replace').decode('latin-1').split('\n')
                 
             for i, line in enumerate(lines):
-                # Speed optimization: truncate files over 1500 lines
                 if i > 1500:
-                    check_space(5)
-                    pdf.multi_cell(col_width, 2.5, txt="... [TRUNCATED] ...")
+                    check_space(2.5)
+                    pdf.cell(col_width, 2.5, txt="... [FILE TRUNCATED] ...", ln=2)
                     break
                 
-                check_space(5)
-                # Removed 'border=1' here for massive speed improvement
-                pdf.multi_cell(col_width, 2.5, txt=line.replace('\t', '    ') if line else " ")
+                line = line.replace('\t', '    ')
+                
+                # SPEED FIX: Prevent FPDF from choking on massive minified code lines
+                if len(line) > 200:
+                    line = line[:200] + " ... [LINE TRUNCATED]"
+
+                if not line:
+                    check_space(2.5)
+                    pdf.cell(col_width, 2.5, txt=" ", ln=2)
+                    continue
+
+                # SPEED FIX: Use Python's ultra-fast text wrapper instead of FPDF's slow one
+                # ~95 characters of size 4.5 Courier perfectly fits in 92.3mm
+                wrapped_lines = textwrap.wrap(line, width=95)
+                
+                for wl in wrapped_lines:
+                    check_space(2.5)
+                    # cell() is vastly faster than multi_cell(). ln=2 moves cursor down.
+                    pdf.cell(col_width, 2.5, txt=wl, ln=2)
+                    
         except Exception as e:
-            check_space(5)
-            pdf.multi_cell(col_width, 2.5, txt=f"Error: {e}")
+            check_space(2.5)
+            pdf.cell(col_width, 2.5, txt=f"Error: {e}", ln=2)
             
     pdf.output(output_file)
     print(f"Successfully saved PDF to: {output_file}")
@@ -126,7 +144,9 @@ if __name__ == "__main__":
     parser.add_argument("--exclude", type=str, nargs="+", default=['node_modules', '.git', '__pycache__', 'venv', '.next', 'dist', 'build'])
     
     # Default extensions to exclude if no --ext is provided
-    default_exclude_exts = ['.yaml', '.txt', '.lock', '.log', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico', '.pdf', '.zip', '.tar', '.gz', '.env']
+    default_exclude_exts = ['.yaml', '.txt', '.lock', '.log', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico', '.pdf', '.zip', '.tar', '.gz', '.env',
+                            '.cjs', '.css','.html', '.map','.mod','.sum','.vue'
+                            ]
     args = parser.parse_args()
 
     # 2. Determine Folder Path (CLI -> .env -> Prompt)
